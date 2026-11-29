@@ -4,7 +4,11 @@ import pandas as pd
 import requests
 import streamlit as st
 
-locale.setlocale(locale.LC_TIME, "pt_BR.UTF-8")
+try:
+    locale.setlocale(locale.LC_TIME, "pt_BR.UTF-8")
+except locale.Error:
+    pass
+
 
 from src.news_transform import (
     create_wordcloud,
@@ -80,6 +84,12 @@ with st.expander("📤 Enviar um CSV de notícias"):
                 st.session_state.noticias_enviadas.extend(noticias_validadas)
 
                 st.success(f"{len(noticias_validadas)} notícias enviadas!")
+
+            except requests.ConnectionError:
+                st.error(
+                    "⚠️ Não foi possível conectar à API (`http://127.0.0.1:8000`). "
+                    "Inicie o servidor FastAPI em outro terminal (`uvicorn api.main:app --reload`)."
+                )
 
             except requests.HTTPError as e:
                 st.error(f"A API rejeitou os dados: {e.response.text}")
@@ -246,8 +256,11 @@ def abrir_noticia(noticia_resumo):
 
         resumo = resposta.json()["resumo"]
 
-    except requests.RequestException as erro:
-        st.error(f"Erro ao conectar com a API: {erro}")
+    except requests.ConnectionError:
+        st.error(
+            "⚠️ Não foi possível conectar à API (`http://127.0.0.1:8000`). "
+            "Inicie o servidor FastAPI em outro terminal (`uvicorn api.main:app --reload`)."
+        )
 
     except requests.Timeout:
         st.error("A API demorou demais para responder. Tente novamente.")
@@ -258,6 +271,9 @@ def abrir_noticia(noticia_resumo):
         except ValueError:
             detalhe = str(erro)
         st.error(f"Erro {erro.response.status_code}: {detalhe}")
+
+    except requests.RequestException as erro:
+        st.error(f"Erro ao conectar com a API: {erro}")
 
     st.subheader(manchete)
 

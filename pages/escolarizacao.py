@@ -41,6 +41,12 @@ def obter_dados_sexo():
 
         return dados, msg
 
+    except requests.ConnectionError:
+        st.error(
+            "⚠️ Não foi possível conectar à API (`http://127.0.0.1:8000`). "
+            "Verifique se o servidor FastAPI está rodando em outro terminal (`uvicorn api.main:app --reload`)."
+        )
+
     except requests.Timeout:
         st.error("A API demorou demais para responder. Tente novamente.")
 
@@ -51,6 +57,8 @@ def obter_dados_sexo():
             detalhe = str(erro)
 
         st.error(f"Erro {erro.response.status_code}: {detalhe}")
+    except requests.RequestException as erro:
+        st.error(f"Erro de comunicação com a API: {erro}")
 
     return pd.DataFrame(), "Erro ao consultar a API"
 
@@ -74,6 +82,12 @@ def obter_dados_cor():
 
         return dados, msg
 
+    except requests.ConnectionError:
+        st.error(
+            "⚠️ Não foi possível conectar à API (`http://127.0.0.1:8000`). "
+            "Verifique se o servidor FastAPI está rodando em outro terminal (`uvicorn api.main:app --reload`)."
+        )
+
     except requests.Timeout:
         st.error("A API demorou demais para responder. Tente novamente.")
 
@@ -84,6 +98,8 @@ def obter_dados_cor():
             detalhe = str(erro)
 
         st.error(f"Erro {erro.response.status_code}: {detalhe}")
+    except requests.RequestException as erro:
+        st.error(f"Erro de comunicação com a API: {erro}")
 
     return pd.DataFrame(), "Erro ao consultar a API"
 
@@ -118,6 +134,9 @@ REGRAS ESTRITAS:
 with st.spinner("Coletando dados do IBGE…"):
     df_sexo, msg_sexo = obter_dados_sexo()
     df_cor, msg_cor = obter_dados_cor()
+
+    if df_sexo.empty or df_cor.empty:
+        st.stop()
 
 st.header("Taxa de escolarização")
 

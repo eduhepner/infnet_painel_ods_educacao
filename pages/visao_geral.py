@@ -30,9 +30,23 @@ def carregar_indicador(endpoint: str, tipo: str) -> pd.DataFrame:
             f"{API_BASE_URL}/{endpoint}", params={"tipo": tipo}, timeout=60
         )
         resp.raise_for_status()
-        return pd.DataFrame(resp.json().get("dados", []))
-    except Exception:
-        return pd.DataFrame()
+        return pd.DataFrame(resp.json().get("dados", [])), None
+
+    except requests.ConnectionError:
+        return pd.DataFrame(), (
+            "Não foi possível conectar à API (`http://127.0.0.1:8000`). "
+            "Inicie o servidor FastAPI em outro terminal (`uvicorn api.main:app --reload`)."
+        )
+    except requests.Timeout:
+        return pd.DataFrame(), "A API demorou demais para responder. Tente novamente."
+    except requests.HTTPError as erro:
+        try:
+            detalhe = erro.response.json().get("detail", str(erro))
+        except ValueError:
+            detalhe = str(erro)
+        return pd.DataFrame(), f"Erro {erro.response.status_code}: {detalhe}"
+    except requests.RequestException as erro:
+        return pd.DataFrame(), f"Erro de comunicação com a API: {erro}"
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -48,10 +62,31 @@ def carregar_noticias() -> tuple[pd.DataFrame, str]:
         coletado_em = metadados.get("coletado_em", "")
         info = f"Fontes: {fontes} (coletado em {coletado_em})" if coletado_em else ""
 
-        return df, info
-    except Exception as erro:
-        st.error(f"Erro ao carregar notícias: {erro}")
-        return pd.DataFrame(), ""
+        return df, info, None
+
+    except requests.ConnectionError:
+        return (
+            pd.DataFrame(),
+            "",
+            (
+                "Não foi possível conectar à API (`http://127.0.0.1:8000`). "
+                "Inicie o servidor FastAPI em outro terminal (`uvicorn api.main:app --reload`)."
+            ),
+        )
+    except requests.Timeout:
+        return (
+            pd.DataFrame(),
+            "",
+            "A API demorou demais para responder ao buscar notícias.",
+        )
+    except requests.HTTPError as erro:
+        try:
+            detalhe = erro.response.json().get("detail", str(erro))
+        except ValueError:
+            detalhe = str(erro)
+        return pd.DataFrame(), "", f"Erro {erro.response.status_code}: {detalhe}"
+    except requests.RequestException as erro:
+        return pd.DataFrame(), "", f"Erro ao carregar notícias: {erro}"
 
 
 def resumir_por_regiao(
@@ -100,13 +135,30 @@ with st.spinner("Consolidando dados coletados e tratados pela API..."):
         "Conclusão de Ensino": "conclusao",
     }
 
-    dfs_sexo = {
-        nome: carregar_indicador(ep, "sexo") for nome, ep in indicadores_config.items()
-    }
-    dfs_cor = {
-        nome: carregar_indicador(ep, "cor") for nome, ep in indicadores_config.items()
-    }
-    df_noticias, info_noticias = carregar_noticias()
+    dfs_sexo = {}
+    dfs_cor = {}
+    erro_api = None
+
+    for nome, ep in indicadores_config.items():
+        df_s, err_s = carregar_indicador(ep, "sexo")
+        if err_s:
+            erro_api = err_s
+            break
+        dfs_sexo[nome] = df_s
+
+        df_c, err_c = carregar_indicador(ep, "cor")
+        if err_c:
+            erro_api = err_c
+            break
+        dfs_cor[nome] = df_c
+
+    if erro_api:
+        st.error(f"⚠️ {erro_api}")
+        st.stop()
+
+    df_noticias, info_noticias, erro_noticias = carregar_noticias()
+    if erro_noticias:
+        st.warning(f"⚠️ {erro_noticias}")
 
     # Consolidação regional para visualização e contexto da IA
     lista_resumos_sexo = [

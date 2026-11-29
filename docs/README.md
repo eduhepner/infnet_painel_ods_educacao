@@ -19,6 +19,30 @@ Para ativar o ambiente virtual no PowerShell:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
+####  Configuração necessária - variável de ambiente (`GEMINI_API_KEY`)
+   Os recursos de Inteligência Artificial (chat analítico e diagnóstico regional) dependem da API do Google Gemini. Copie o arquivo de exemplo e insira sua chave:
+   ```bash
+   cp .env.example .env
+   ```
+   Edite o arquivo `.env` na raiz do projeto:
+   ```env
+   GEMINI_API_KEY=sua_chave_api_aqui
+   ```
+
+#### Importante: 
+
+O sistema funciona em arquitetura desacoplada e exige **dois terminais abertos simultaneamente** (ambos com o ambiente virtual ativado):
+
+* **Terminal 1 — Backend (API FastAPI):**
+  ```bash
+  uvicorn api.main:app --reload
+  ```
+  *Aguarde a mensagem `Uvicorn running on http://127.0.0.1:8000` antes de abrir o painel.*
+
+* **Terminal 2 — Frontend (Dashboard Streamlit):**
+  ```bash
+  streamlit run app.py
+  ```
 
 #### 2. COLETA DE DADOS
 
